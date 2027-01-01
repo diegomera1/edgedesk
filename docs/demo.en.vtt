@@ -1,0 +1,35 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:03.780
+Two fictional organizations share one help desk. Sign in as the Kite Studio administrator.
+
+00:00:03.780 --> 00:00:07.860
+Ticket #1048 is about a missing column. The customer and the support team share this thread.
+
+00:00:07.860 --> 00:00:14.120
+Staff can leave a private note without adding it to the public conversation.
+
+00:00:14.120 --> 00:00:20.060
+The public reply starts with a separate draft. Suggested responses are cached by organization.
+
+00:00:20.060 --> 00:00:23.460
+A D1 transaction records the reply and its notification. A Queue delivers the test message.
+
+00:00:23.460 --> 00:00:27.640
+The uploaded file stays in a private R2 binding, behind the ticket permissions.
+
+00:00:27.640 --> 00:00:31.720
+The audit log distinguishes internal activity from customer notifications.
+
+00:00:31.720 --> 00:00:36.460
+The dashboard counts tickets within the current account’s permitted scope.
+
+00:00:36.460 --> 00:00:41.240
+As the customer, Mila can see the public reply and file, but none of the internal notes.
+
+00:00:41.240 --> 00:00:46.380
+The local mailbox confirms delivery without sending any external email.
+
+00:00:46.380 --> 00:00:50.800
+Tide Works also has a ticket #1048. Its content and permissions are independent.
+

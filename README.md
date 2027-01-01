@@ -2,6 +2,8 @@
 
 **In development** · Local Worker demo · [Español](README.es.md)
 
+[Watch the local demo · 51 s](docs/demo.mp4) · [English captions](docs/demo.en.vtt) · [Subtítulos en español](docs/demo.es.vtt)
+
 Two support teams can have the same ticket number without sharing a single conversation. EdgeDesk is a working, multi-organization help desk for investigating that boundary across the UI, API, database, private attachments and notifications.
 
 ![The support inbox with an agent-only note](docs/images/inbox.png)

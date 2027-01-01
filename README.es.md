@@ -2,6 +2,8 @@
 
 **En desarrollo** · [English](README.md)
 
+[Ver la demo local · 51 s](docs/demo.mp4) · [Subtítulos en español](docs/demo.es.vtt) · [English captions](docs/demo.en.vtt)
+
 Mesa de soporte para dos empresas ficticias. Comparten la aplicación, pero cada una administra sus tickets, personas, archivos, auditoría y notificaciones. La demo se ejecuta en el entorno local de Cloudflare.
 
 ![Bandeja de recepción](docs/images/inbox.png)
