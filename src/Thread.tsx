@@ -13,7 +13,7 @@ import {
   StickyNote,
 } from 'lucide-react'
 import type { FormEvent } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { Actor, Detail, Member, Priority, Status, Template, Ticket } from '../shared/domain'
 import { allowedChanges, maxUpload, priorities, priorityName, statusName } from '../shared/domain'
 import { api, change, refresh, when } from './http'
@@ -117,14 +117,21 @@ function Controls({ ticket, actor, members }: { ticket: Ticket; actor: Actor; me
   )
 }
 
+// Memory belongs to the current authenticated Desk. Nothing is persisted
+// to the browser or reused by a different operator or after sign-out.
+const freshDraft = () => ({ text: '', key: crypto.randomUUID() })
+export type Draft = ReturnType<typeof freshDraft>
+export const DraftContext = createContext<Map<string, Draft> | null>(null)
+
 function Composer({ actor, ticket, after }: { actor: Actor; ticket: Ticket; after: () => void }) {
   const [internal, setInternal] = useState(false)
-  const [text, setText] = useState('')
+  const store = useContext(DraftContext)
+  const draftKey = ticket.id + (internal ? ':note' : ':reply')
+  const [draft, setDraft] = useState(() => store?.get(`${ticket.id}:reply`) ?? freshDraft())
+  const text = draft.text
   const [templates, setTemplates] = useState(false)
   const [saved, setSaved] = useState('')
   const [fileError, setFileError] = useState('')
-  const key = useRef(crypto.randomUUID())
-  const drafts = useRef({ reply: '', note: '' })
   const box = useRef<HTMLTextAreaElement>(null)
   const upload = useRef<HTMLInputElement>(null)
   const endpoint = `tickets/${ticket.id}`
@@ -135,12 +142,11 @@ function Composer({ actor, ticket, after }: { actor: Actor; ticket: Ticket; afte
     enabled: templates && staff,
   })
   const post = useMutation({
-    mutationFn: () =>
-      change(actor, `${endpoint}/messages`, { body: text.trim(), internal }, 'POST', key.current),
-    onSuccess: async () => {
-      key.current = crypto.randomUUID()
-      drafts.current[internal ? 'note' : 'reply'] = ''
-      setText('')
+    mutationFn: (entry: Draft) =>
+      change(actor, `${endpoint}/messages`, { body: entry.text.trim(), internal }, 'POST', entry.key),
+    onSuccess: async (_, sent) => {
+      if (store?.get(draftKey)?.key === sent.key) store.delete(draftKey)
+      setDraft(freshDraft())
       setTemplates(false)
       setSaved(internal ? 'Private note saved' : 'Reply sent')
       await refresh()
@@ -165,24 +171,25 @@ function Composer({ actor, ticket, after }: { actor: Actor; ticket: Ticket; afte
     },
   })
   function edit(value: string) {
-    if (text !== value) key.current = crypto.randomUUID()
-    setText(value)
+    if (text === value) return
+    const next = { key: crypto.randomUUID(), text: value }
+    if (value) store?.set(draftKey, next)
+    else store?.delete(draftKey)
+    setDraft(next)
     setSaved('')
   }
   function switchMode(next: boolean) {
     if (internal === next) return
-    drafts.current[internal ? 'note' : 'reply'] = text
     setInternal(next)
-    setText(drafts.current[next ? 'note' : 'reply'])
+    setDraft(store?.get(ticket.id + (next ? ':note' : ':reply')) ?? freshDraft())
     setTemplates(false)
     setSaved('')
     post.reset()
-    key.current = crypto.randomUUID()
     box.current?.focus()
   }
   function submit(e: FormEvent) {
     e.preventDefault()
-    if (text.trim() && !post.isPending) post.mutate()
+    if (text.trim() && !post.isPending) post.mutate(draft)
   }
   function addFile(file: File | undefined) {
     if (!file) return

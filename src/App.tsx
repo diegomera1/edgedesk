@@ -32,7 +32,7 @@ import {
 } from '../shared/domain'
 import { api, cache, change, elapsed } from './http'
 import { SignIn } from './SignIn'
-import { Thread } from './Thread'
+import { type Draft, DraftContext, Thread } from './Thread'
 import { Avatar, Blank, Brand, ErrorLine, PriorityMark, StatusSign } from './ui'
 import { Analytics, History, Mailbox, NewTicket, People } from './Workspace'
 
@@ -193,6 +193,7 @@ function Queue({ actor, members, group }: { actor: Actor; members: Member[]; gro
 function Desk({ actor }: { actor: Actor }) {
   const [modal, setModal] = useState<string | null>(null)
   const [expanded, expand] = useState(false)
+  const [drafts] = useState(() => new Map<string, Draft>())
   const location = useLocation()
   const navigate = useNavigate()
   const staff = actor.role !== 'customer'
@@ -333,79 +334,81 @@ function Desk({ actor }: { actor: Actor }) {
           <ErrorLine error={logout.error} />
         </div>
       </aside>
-      <main id="workspace" inert={expanded}>
-        <header className="top">
-          <button
-            type="button"
-            aria-label="Open menu"
-            className="icon narrow"
-            onClick={() => expand(true)}
-          >
-            <Menu />
-          </button>
-          <h1>{active?.label}</h1>
-          {active?.count !== undefined && <span className="total">{active.count}</span>}
-          <div className="top-right">
-            <span className="scope">{actor.organization}</span>
+      <DraftContext.Provider value={drafts}>
+        <main id="workspace" inert={expanded}>
+          <header className="top">
             <button
               type="button"
-              className="icon"
-              aria-label="Open test mailbox"
-              onClick={() => navigate('/mail')}
+              aria-label="Open menu"
+              className="icon narrow"
+              onClick={() => expand(true)}
             >
-              <Mail />
+              <Menu />
             </button>
-            <button
-              type="button"
-              aria-label="Create ticket"
-              className="primary narrow"
-              onClick={newTicket}
-            >
-              <Plus />
-            </button>
-          </div>
-        </header>
-        <Routes>
-          <Route path="/" element={<Queue actor={actor} members={roster} group="all" />} />
-          <Route
-            path="/tickets/:ticketId"
-            element={<Queue actor={actor} members={roster} group="all" />}
-          />
-          {queues.slice(1).map((i) => (
+            <h1>{active?.label}</h1>
+            {active?.count !== undefined && <span className="total">{active.count}</span>}
+            <div className="top-right">
+              <span className="scope">{actor.organization}</span>
+              <button
+                type="button"
+                className="icon"
+                aria-label="Open test mailbox"
+                onClick={() => navigate('/mail')}
+              >
+                <Mail />
+              </button>
+              <button
+                type="button"
+                aria-label="Create ticket"
+                className="primary narrow"
+                onClick={newTicket}
+              >
+                <Plus />
+              </button>
+            </div>
+          </header>
+          <Routes>
+            <Route path="/" element={<Queue actor={actor} members={roster} group="all" />} />
             <Route
-              key={i.link}
-              path={`${i.link}/tickets?/:ticketId?`}
-              element={<Queue key={i.link} actor={actor} members={roster} group={i.link.slice(1)} />}
+              path="/tickets/:ticketId"
+              element={<Queue actor={actor} members={roster} group="all" />}
             />
-          ))}
-          {staff && (
-            <Route
-              path="/customers"
-              element={<People actor={actor} members={roster} customers open={(id) => setModal(id)} />}
+            {queues.slice(1).map((i) => (
+              <Route
+                key={i.link}
+                path={`${i.link}/tickets?/:ticketId?`}
+                element={<Queue key={i.link} actor={actor} members={roster} group={i.link.slice(1)} />}
+              />
+            ))}
+            {staff && (
+              <Route
+                path="/customers"
+                element={<People actor={actor} members={roster} customers open={(id) => setModal(id)} />}
+              />
+            )}
+            {staff && (
+              <Route
+                path="/team"
+                element={
+                  <People actor={actor} members={roster} customers={false} open={(id) => setModal(id)} />
+                }
+              />
+            )}
+            {staff && <Route path="/insights" element={<Analytics metrics={counters} />} />}
+            <Route path="/mail" element={<Mailbox actor={actor} />} />
+            {actor.role === 'admin' && <Route path="/audit" element={<History actor={actor} />} />}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+          {modal !== null && (
+            <NewTicket
+              actor={actor}
+              members={roster}
+              customer={modal || undefined}
+              close={() => setModal(null)}
             />
           )}
-          {staff && (
-            <Route
-              path="/team"
-              element={
-                <People actor={actor} members={roster} customers={false} open={(id) => setModal(id)} />
-              }
-            />
-          )}
-          {staff && <Route path="/insights" element={<Analytics metrics={counters} />} />}
-          <Route path="/mail" element={<Mailbox actor={actor} />} />
-          {actor.role === 'admin' && <Route path="/audit" element={<History actor={actor} />} />}
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-        {modal !== null && (
-          <NewTicket
-            actor={actor}
-            members={roster}
-            customer={modal || undefined}
-            close={() => setModal(null)}
-          />
-        )}
-      </main>
+        </main>
+      </DraftContext.Provider>
     </div>
   )
 }
