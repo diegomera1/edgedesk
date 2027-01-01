@@ -19,6 +19,7 @@ export default defineConfig({
     command: 'node scripts/local.mjs test',
     url: `${origin}/api/health`,
     reuseExistingServer: false,
+    gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
     timeout: 100_000,
     stdout: 'ignore',
     stderr: 'pipe',
