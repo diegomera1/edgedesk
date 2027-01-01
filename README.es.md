@@ -8,6 +8,14 @@ Mesa de soporte para dos empresas ficticias. Comparten la aplicación, pero cada
 
 ![Bandeja de recepción](docs/images/inbox.png)
 
+## Recorrido técnico
+
+![¿Quién puede abrir el ticket 1048?](docs/decision.es.svg)
+
+Abre el mismo número en dos organizaciones. El Worker obtiene la membresía de la sesión y verifica el ticket antes de leer el adjunto. Repite la solicitud con una identidad de la otra empresa.
+
+[Pruebas y resultados](docs/evidence.md) · [Guía de estudio](docs/study.md) · [Asistencia de IA](docs/AI-ASSISTANCE.md)
+
 ## Ejecutar
 
 Instala Node 24 LTS. Usa una terminal en la raíz de este proyecto.

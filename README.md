@@ -30,6 +30,14 @@ Open [127.0.0.1:6212](http://127.0.0.1:6212) and choose a workspace and a fictio
 
 [Local sign-in](docs/images/sign-in.png) · [Customer view](docs/images/customer.png) · [Audit log](docs/images/audit.png) · [Metrics](docs/images/metrics.png) · [Mobile](docs/images/mobile.png)
 
+## Engineering walkthrough
+
+![Who can download ticket 1048?](docs/decision.en.svg)
+
+Use the same ticket number in two organizations. The Worker resolves membership from the session and checks access to the parent ticket before reading the attachment. Repeat the attempt with the other organization’s identity.
+
+[Reproduce the checks](docs/evidence.md) · [Study guide](docs/study.md) · [AI assistance](docs/AI-ASSISTANCE.md)
+
 ## Architecture
 
 ```mermaid
