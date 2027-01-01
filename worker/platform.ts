@@ -48,5 +48,5 @@ export function parseJson(c: AppContext): Promise<unknown> {
 }
 
 export function ensure(result: D1Result | undefined, code = 'concurrent_edit') {
-  if (!result?.success || result.meta.changes !== 1) throw new Problem(code, 409)
+  if (!result?.success || result.results.length !== 1) throw new Problem(code, 409)
 }

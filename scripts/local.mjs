@@ -25,7 +25,7 @@ if (command === 'setup' || testing) {
   run(['d1', 'execute', 'DB', '--file', './scripts/fixtures.sql', '--yes', ...local])
 }
 if (command === 'dev' || testing) {
-  if (!existsSync('dist/index.html'))
+  if (!testing && !existsSync('dist/index.html'))
     throw new Error('Run npm run build before starting the local Worker.')
   const server = spawn(
     wrangler,

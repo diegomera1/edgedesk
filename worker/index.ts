@@ -1,7 +1,11 @@
 import { Hono } from 'hono'
 import { ZodError } from 'zod'
+import { directoryRoutes } from './directory'
+import { fileRoutes } from './files'
 import { identity } from './identity'
-import { Problem, type Service } from './platform'
+import { consume, mailRoutes, recover } from './mail'
+import { type Bindings, type Delivery, epoch, Problem, type Service } from './platform'
+import { ticketRoutes } from './tickets'
 
 const app = new Hono<Service>()
 app.use('/api/*', async (c, next) => {
@@ -24,6 +28,21 @@ app.onError((err, c) => {
 })
 app.get('/api/health', (c) => c.json({ service: 'edgedesk', local: true }))
 identity(app)
+ticketRoutes(app)
+fileRoutes(app)
+directoryRoutes(app)
+mailRoutes(app)
 app.notFound((c) => c.json({ error: 'not_found' }, 404))
 
-export default { fetch: app.fetch }
+export default {
+  fetch: app.fetch,
+  queue: consume,
+  async scheduled(_event: ScheduledController, env: Bindings) {
+    await env.DB.batch(
+      ['login_flows', 'authorization_codes', 'sessions'].map((table) =>
+        env.DB.prepare(`DELETE FROM ${table} WHERE expires_at<=?`).bind(epoch()),
+      ),
+    )
+    await recover(env, null)
+  },
+} satisfies ExportedHandler<Bindings, Delivery>
