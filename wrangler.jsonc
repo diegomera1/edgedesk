@@ -1,0 +1,59 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "edgedesk-local",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-15",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "vars": {
+    "LOCAL_IDENTITY": "enabled"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "edgedesk-demo",
+      "database_id": "00000000-0000-4000-8000-000000000002",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "FILES",
+      "bucket_name": "edgedesk-local-files"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "TEMPLATES",
+      "id": "00000000000000000000000000000002"
+    }
+  ],
+  "queues": {
+    "producers": [
+      {
+        "binding": "MAIL",
+        "queue": "edgedesk-mail-local"
+      }
+    ],
+    "consumers": [
+      {
+        "queue": "edgedesk-mail-local",
+        "max_batch_size": 10,
+        "max_batch_timeout": 1,
+        "max_retries": 3
+      }
+    ]
+  },
+  "triggers": {
+    "crons": [
+      "*/5 * * * *"
+    ]
+  }
+}
