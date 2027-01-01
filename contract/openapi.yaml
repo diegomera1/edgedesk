@@ -1,0 +1,1197 @@
+openapi: 3.1.0
+info:
+  title: EdgeDesk
+  version: 0.1.0
+  description: Loopback support desk with synthetic identities. Authenticated sessions scope every
+    application query. Timestamps are UTC Unix seconds. Use same-origin browser writes.
+servers:
+  - url: /api
+security:
+  - session: []
+paths:
+  /health:
+    get:
+      summary: Worker liveness
+      tags:
+        - health
+      operationId: get_health
+      security: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  service:
+                    type: string
+                  local:
+                    type: boolean
+                required:
+                  - service
+                  - local
+                additionalProperties: false
+        default:
+          $ref: "#/components/responses/Error"
+  /session:
+    get:
+      summary: Read active membership or the local demo choices
+      tags:
+        - session
+      operationId: get_session
+      security: []
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        default:
+          $ref: "#/components/responses/Error"
+    delete:
+      summary: Sign out
+      tags:
+        - session
+      operationId: delete_session
+      parameters:
+        - name: Origin
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: X-CSRF-Token
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                required:
+                  - ok
+                additionalProperties: false
+        default:
+          $ref: "#/components/responses/Error"
+  /auth/start:
+    post:
+      summary: Begin local OIDC fixture flow
+      tags:
+        - auth
+      operationId: post_auth_start
+      security: []
+      parameters:
+        - name: Origin
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                identity:
+                  type: string
+              required:
+                - identity
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  location:
+                    type: string
+                required:
+                  - location
+                additionalProperties: false
+        default:
+          $ref: "#/components/responses/Error"
+  /identity/authorize:
+    get:
+      summary: Issue a one-time demonstration authorization code
+      tags:
+        - identity
+      operationId: get_identity_authorize
+      security: []
+      parameters:
+        - name: client_id
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: redirect_uri
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: response_type
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: nonce
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: code_challenge
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: code_challenge_method
+          in: query
+          required: true
+          schema:
+            type: string
+            enum:
+              - S256
+        - name: scope
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "303":
+          description: Same-origin authorization redirect
+          headers:
+            Location:
+              schema:
+                type: string
+        default:
+          $ref: "#/components/responses/Error"
+  /auth/callback:
+    get:
+      summary: Exchange the grant for a revocable session
+      tags:
+        - auth
+      operationId: get_auth_callback
+      security: []
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        "303":
+          description: Same-origin authorization redirect
+          headers:
+            Location:
+              schema:
+                type: string
+        default:
+          $ref: "#/components/responses/Error"
+  /tickets:
+    get:
+      summary: Return at most 200 scoped tickets by recent activity
+      tags:
+        - tickets
+      operationId: get_tickets
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - open
+              - working
+              - resolved
+              - closed
+        - name: priority
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - low
+              - normal
+              - high
+              - urgent
+        - name: assigned
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - mine
+              - unassigned
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  tickets:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Ticket"
+                required:
+                  - tickets
+                additionalProperties: false
+        default:
+          $ref: "#/components/responses/Error"
+    post:
+      summary: Create a ticket for yourself or a customer in your organization
+      tags:
+        - tickets
+      operationId: post_tickets
+      parameters:
+        - name: Origin
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: X-CSRF-Token
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-zA-Z0-9_-]{8,96}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                description:
+                  type: string
+                priority:
+                  type: string
+                  enum:
+                    - low
+                    - normal
+                    - high
+                    - urgent
+                requester_id:
+                  type: string
+              required:
+                - title
+                - description
+              additionalProperties: false
+      responses:
+        "200":
+          description: Idempotent replay
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ticket:
+                    $ref: "#/components/schemas/Ticket"
+                  replay:
+                    type: boolean
+                required:
+                  - ticket
+                  - replay
+                additionalProperties: false
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ticket:
+                    $ref: "#/components/schemas/Ticket"
+                  replay:
+                    type: boolean
+                required:
+                  - ticket
+                  - replay
+                additionalProperties: false
+        default:
+          $ref: "#/components/responses/Error"
+  /tickets/{id}:
+    get:
+      summary: Read conversation with role-filtered messages
+      tags:
+        - tickets
+      operationId: get_tickets_id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ticket:
+                    $ref: "#/components/schemas/Ticket"
+                  messages:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Message"
+                  attachments:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/File"
+                required:
+                  - ticket
+                  - messages
+                  - attachments
+                additionalProperties: false
+        default:
+          $ref: "#/components/responses/Error"
+    patch:
+      summary: Edit as staff using an expected version
+      tags:
+        - tickets
+      operationId: patch_tickets_id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: Origin
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: X-CSRF-Token
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                version:
+                  type: integer
+                assignee_id:
+                  type:
+                    - string
+                    - "null"
+                priority:
+                  type: string
+                  enum:
+                    - low
+                    - normal
+                    - high
+                    - urgent
+                status:
+                  type: string
+                  enum:
+                    - open
+                    - working
+                    - resolved
+                    - closed
+              required:
+                - version
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ticket:
+                    $ref: "#/components/schemas/Ticket"
+                required:
+                  - ticket
+                additionalProperties: false
+        default:
+          $ref: "#/components/responses/Error"
+  /tickets/{id}/messages:
+    post:
+      summary: Reply or add a staff-only note
+      tags:
+        - tickets
+      operationId: post_tickets_id_messages
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: Origin
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: X-CSRF-Token
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-zA-Z0-9_-]{8,96}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                body:
+                  type: string
+                internal:
+                  type: boolean
+              required:
+                - body
+              additionalProperties: false
+      responses:
+        "200":
+          description: Idempotent replay
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  replay:
+                    type: boolean
+                required:
+                  - id
+                  - replay
+                additionalProperties: false
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  replay:
+                    type: boolean
+                required:
+                  - id
+                  - replay
+                additionalProperties: false
+        default:
+          $ref: "#/components/responses/Error"
+  /tickets/{id}/files:
+    post:
+      summary: Upload a shared attachment up to 1 MiB
+      tags:
+        - tickets
+      operationId: post_tickets_id_files
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: Origin
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: X-CSRF-Token
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: X-Filename
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  filename:
+                    type: string
+                  size:
+                    type: integer
+                required:
+                  - id
+                  - filename
+                  - size
+                additionalProperties: false
+        default:
+          $ref: "#/components/responses/Error"
+  /tickets/{id}/files/{file}:
+    get:
+      summary: Download an attachment after checking its parent ticket
+      tags:
+        - tickets
+      operationId: get_tickets_id_files_file
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: file
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Private download
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+            image/jpeg: {}
+            image/png: {}
+            text/plain: {}
+        default:
+          $ref: "#/components/responses/Error"
+  /metrics:
+    get:
+      summary: Counts over the current visibility scope
+      tags:
+        - metrics
+      operationId: get_metrics
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  all:
+                    type: integer
+                  unassigned:
+                    type: integer
+                  mine:
+                    type: integer
+                  urgent:
+                    type: integer
+                  byStatus:
+                    type: object
+                    properties:
+                      open:
+                        type: integer
+                      working:
+                        type: integer
+                      resolved:
+                        type: integer
+                      closed:
+                        type: integer
+                    required:
+                      - open
+                      - working
+                      - resolved
+                      - closed
+                    additionalProperties: false
+                required:
+                  - all
+                  - unassigned
+                  - mine
+                  - urgent
+                  - byStatus
+                additionalProperties: false
+        default:
+          $ref: "#/components/responses/Error"
+  /members:
+    get:
+      summary: Staff directory and customers
+      tags:
+        - members
+      operationId: get_members
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  members:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Member"
+                required:
+                  - members
+                additionalProperties: false
+        default:
+          $ref: "#/components/responses/Error"
+  /customers:
+    post:
+      summary: Add a fictional customer record without a login
+      tags:
+        - customers
+      operationId: post_customers
+      parameters:
+        - name: Origin
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: X-CSRF-Token
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+              required:
+                - name
+                - email
+              additionalProperties: false
+      responses:
+        "201":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                required:
+                  - id
+                additionalProperties: false
+        default:
+          $ref: "#/components/responses/Error"
+  /members/{id}:
+    patch:
+      summary: Change access as another administrator
+      tags:
+        - members
+      operationId: patch_members_id
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: Origin
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: X-CSRF-Token
+          in: header
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                version:
+                  type: integer
+                role:
+                  type: string
+                  enum:
+                    - agent
+                    - admin
+                active:
+                  type: boolean
+              required:
+                - version
+                - role
+                - active
+              additionalProperties: false
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  active:
+                    type: boolean
+                  role:
+                    type: string
+                    enum:
+                      - admin
+                      - agent
+                      - customer
+                required:
+                  - id
+                  - active
+                  - role
+                additionalProperties: false
+        default:
+          $ref: "#/components/responses/Error"
+  /templates:
+    get:
+      summary: Read staff-only saved responses
+      tags:
+        - templates
+      operationId: get_templates
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  templates:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        label:
+                          type: string
+                        body:
+                          type: string
+                      required:
+                        - id
+                        - label
+                        - body
+                      additionalProperties: false
+                  cache:
+                    type: string
+                    enum:
+                      - hit
+                      - miss
+                required:
+                  - templates
+                  - cache
+                additionalProperties: false
+        default:
+          $ref: "#/components/responses/Error"
+  /inbox:
+    get:
+      summary: Get the last 80 delivered notifications addressed to this user
+      tags:
+        - inbox
+      operationId: get_inbox
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        event_id:
+                          type: string
+                        subject:
+                          type: string
+                        delivered_at:
+                          type: integer
+                        ticket_id:
+                          type: string
+                      required:
+                        - event_id
+                        - subject
+                        - delivered_at
+                        - ticket_id
+                      additionalProperties: false
+                required:
+                  - items
+                additionalProperties: false
+        default:
+          $ref: "#/components/responses/Error"
+  /audit:
+    get:
+      summary: Last 100 workspace audit events, admin only
+      tags:
+        - audit
+      operationId: get_audit
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  events:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Event"
+                required:
+                  - events
+                additionalProperties: false
+        default:
+          $ref: "#/components/responses/Error"
+  /audit/retry:
+    post:
+      summary: Resend up to 50 pending, stale or failed deliveries within this organization
+      tags:
+        - audit
+      operationId: post_audit_retry
+      parameters:
+        - name: Origin
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: X-CSRF-Token
+          in: header
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  requested:
+                    type: integer
+                required:
+                  - requested
+                additionalProperties: false
+        default:
+          $ref: "#/components/responses/Error"
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      name: ed_session
+      in: cookie
+  schemas:
+    Actor:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        org_id:
+          type: string
+        email:
+          type: string
+        organization:
+          type: string
+        role:
+          type: string
+          enum:
+            - admin
+            - agent
+            - customer
+        csrf:
+          type: string
+      required:
+        - id
+        - name
+        - org_id
+        - email
+        - organization
+        - role
+        - csrf
+      additionalProperties: false
+    Session:
+      type: object
+      properties:
+        actor:
+          anyOf:
+            - $ref: "#/components/schemas/Actor"
+            - type: "null"
+        choices:
+          type: array
+          items:
+            type: object
+            properties:
+              key:
+                type: string
+              name:
+                type: string
+              organization:
+                type: string
+              role:
+                type: string
+                enum:
+                  - admin
+                  - agent
+                  - customer
+            required:
+              - key
+              - name
+              - organization
+              - role
+            additionalProperties: false
+      required:
+        - actor
+        - choices
+      additionalProperties: false
+    Ticket:
+      type: object
+      properties:
+        id:
+          type: string
+        ticket_no:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+          enum:
+            - open
+            - working
+            - resolved
+            - closed
+        priority:
+          type: string
+          enum:
+            - low
+            - normal
+            - high
+            - urgent
+        requester_id:
+          type: string
+        requester:
+          type: string
+        assignee_id:
+          type:
+            - string
+            - "null"
+        assignee:
+          type:
+            - string
+            - "null"
+        created_at:
+          type: integer
+        updated_at:
+          type: integer
+        version:
+          type: integer
+      required:
+        - id
+        - ticket_no
+        - title
+        - description
+        - status
+        - priority
+        - requester_id
+        - requester
+        - assignee_id
+        - assignee
+        - created_at
+        - updated_at
+        - version
+      additionalProperties: false
+    Member:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum:
+            - admin
+            - agent
+            - customer
+        active:
+          type: integer
+        version:
+          type: integer
+      required:
+        - id
+        - name
+        - email
+        - role
+        - active
+        - version
+      additionalProperties: false
+    Message:
+      type: object
+      properties:
+        id:
+          type: string
+        author_id:
+          type: string
+        author:
+          type: string
+        role:
+          type: string
+          enum:
+            - admin
+            - agent
+            - customer
+        internal:
+          type: integer
+        body:
+          type: string
+        created_at:
+          type: integer
+      required:
+        - id
+        - author_id
+        - author
+        - role
+        - internal
+        - body
+        - created_at
+      additionalProperties: false
+    File:
+      type: object
+      properties:
+        id:
+          type: string
+        filename:
+          type: string
+        content_type:
+          type: string
+        size:
+          type: integer
+        created_at:
+          type: integer
+        author:
+          type: string
+      required:
+        - id
+        - filename
+        - content_type
+        - size
+        - created_at
+        - author
+      additionalProperties: false
+    Event:
+      type: object
+      properties:
+        id:
+          type: string
+        actor:
+          type: string
+        action:
+          type: string
+        created_at:
+          type: integer
+        state:
+          type:
+            - string
+            - "null"
+        ticket_no:
+          type:
+            - integer
+            - "null"
+        attempts:
+          type:
+            - integer
+            - "null"
+      required:
+        - id
+        - actor
+        - action
+        - created_at
+        - state
+        - ticket_no
+        - attempts
+      additionalProperties: false
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+        fields:
+          type: array
+          items:
+            type: string
+      required:
+        - error
+      additionalProperties: false
+  responses:
+    Error:
+      description: 400 invalid flow or request, 401 missing session, 403 missing role or CSRF, 404 scoped
+        lookup failed, 409 conflicting edit, 413 size limit, 415 unsupported type, 422 invalid input
+        or 503 service unavailable.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
