@@ -7,6 +7,14 @@ import type { AppContext, Bindings, Service } from './platform'
 import { epoch, Problem, parseJson, sameOrigin } from './platform'
 
 const audience = 'edgedesk-local'
+const demoAccounts = [
+  'kite-admin',
+  'kite-agent',
+  'kite-customer',
+  'tide-admin',
+  'tide-agent',
+  'tide-customer',
+] as const
 const encode = new TextEncoder()
 const random = () => base64url.encode(crypto.getRandomValues(new Uint8Array(32)))
 export const digest = async (s: string) =>
@@ -108,15 +116,17 @@ export function identity(app: Hono<Service>) {
     const actor = await current(c)
     if (actor) return c.json({ actor, choices: [] })
     const choices = await c.env.DB.prepare(
-      "SELECT m.subject key,m.name,m.role,o.name organization FROM members m JOIN organizations o ON m.org_id=o.id WHERE m.active=1 AND m.subject IN ('kite-admin','kite-agent','kite-customer','tide-admin','tide-agent','tide-customer') ORDER BY m.org_id,m.role",
-    ).all<Persona>()
+      'SELECT m.subject key,m.name,m.role,o.name organization FROM members m JOIN organizations o ON m.org_id=o.id WHERE m.active=1 AND m.subject IN (?,?,?,?,?,?) ORDER BY m.org_id,m.role',
+    )
+      .bind(...demoAccounts)
+      .all<Persona>()
     return c.json({ actor: null, choices: choices.results })
   })
   app.post('/api/auth/start', async (c) => {
     const origin = base(c)
     sameOrigin(c)
     const { identity } = z
-      .object({ identity: z.string().min(1).max(60) })
+      .object({ identity: z.enum(demoAccounts) })
       .strict()
       .parse(await parseJson(c))
     const found = await c.env.DB.prepare('SELECT id FROM members WHERE subject=? AND active=1')

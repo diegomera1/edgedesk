@@ -60,6 +60,7 @@ function Queue({ actor, members, group }: { actor: Actor; members: Member[]; gro
   const [delayed, setDelayed] = useState('')
   const [state, setState] = useState('')
   const [priority, setPriority] = useState(false)
+  const [preview, setPreview] = useState<{ key: string; ticket: string }>()
   useEffect(() => {
     const id = setTimeout(() => setDelayed(term.trim()), 220)
     return () => clearTimeout(id)
@@ -77,7 +78,14 @@ function Queue({ actor, members, group }: { actor: Actor; members: Member[]; gro
     refetchInterval: 18000,
   })
   const tickets = list.data?.tickets ?? []
-  const selected = ticketId ?? tickets[0]?.id
+  // A background refresh may reorder the list. Keep a preview stable while
+  // an agent is writing in it, even before they have followed its permalink.
+  const first = tickets[0]?.id
+  const pinned = preview?.key === key && tickets.some((row) => row.id === preview.ticket)
+  const selected = ticketId ?? (pinned ? preview?.ticket : first)
+  useEffect(() => {
+    if (!ticketId && !pinned && first) setPreview({ key, ticket: first })
+  }, [key, ticketId, pinned, first])
   const prefix = group === 'all' ? '' : `/${group}`
   const returnPath = prefix || '/'
   return (

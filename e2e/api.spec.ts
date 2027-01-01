@@ -120,6 +120,33 @@ test('A cannot read, update, reply to or attach to a ticket in B', async () => {
   expect((await details(b, their.ticket.id)).ticket).toEqual(their.ticket)
 })
 
+test('cache keys are organization-specific and customer records are not login identities', async ({
+  request: api,
+}) => {
+  const one = await login('kite-agent')
+  const two = await login('tide-agent')
+  const templates = async (user: Client) => (await user.api.get('/api/templates')).json()
+  const a = await templates(one)
+  const b = await templates(two)
+  expect(a.templates.length).toBe(3)
+  expect(b.templates.length).toBe(1)
+  await expect.poll(async () => (await templates(one)).cache).toBe('hit')
+  expect(await templates(one)).toMatchObject({ templates: a.templates })
+  expect(
+    (
+      await api.post('/api/auth/start', { headers: origin, data: { identity: 'kite-customer-2' } })
+    ).status(),
+  ).toBe(422)
+  expect(
+    (
+      await one.api.post('/api/customers', {
+        headers: one.headers,
+        data: { name: 'Unknown', email: 'user@example.invalid', org_id: 'tide' },
+      })
+    ).status(),
+  ).toBe(422)
+})
+
 test('customers see only their own public messages, members and attachments are guarded', async () => {
   const client = await login('kite-customer')
   const desk = await login('kite-agent')
